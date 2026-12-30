@@ -3,7 +3,7 @@ Cenários de teste e avaliação (Fácil, Médio, Difícil e Extremo) para o sim
 Pode ser usado tanto para testar a Parte C (intrusos) como o sistema completo (drones + intrusos).
 """
 
-from mundo import Mundo, MAPA_EXEMPLO
+from mundo import Mundo, MAPA_EXEMPLO, gerar_mapa
 
 MAPA_FACIL = """
 ###############
@@ -102,9 +102,106 @@ CENARIOS = {
 }
 
 
+# ----------------------------------------------------------------------
+# Cenários grandes (parte A), feitos com o gerador de mapas do mundo.py.
+# Nestes mapas, D marca onde os drones começam e E as entradas dos intrusos.
+# ----------------------------------------------------------------------
+
+# Criado com gerar_mapa(31, 15, portas=6, barreiras=2, bens=3, recargas=2, saidas=2,
+#                     entradas=2, drones=3, ciclos=0.15, seed=11) e guardado aqui
+# para não mudar se alguém mexer no gerador.
+MAPA_LABIRINTO = """
+###############################
+#S......D...#.....R.........#E#
+#.###.#####...#######.#.#.#.#.#
+#p#...#.p...#...#...#.#...#...#
+#.#.###.#.#######.#.#####.###.#
+#.#...#.....B.p...#.#.....#...#
+#.###D#############x#.#B###.###
+#.....#.....#....D..#.........#
+#.##..#.#.###.###.###.#.###.#p#
+#.......#..x..#.#.....#...#...#
+#####.#.#.##.##.#.#####.#.#####
+#.......#.R...#...#...#.#..p..#
+#.##.##p#.###.#####.#.#######.#
+#...E.....#.......S.#........B#
+###############################
+"""
+
+# Criado com gerar_mapa(41, 21, portas=12, barreiras=4, bens=5, recargas=3, saidas=3,
+#                     entradas=3, drones=4, ciclos=0.2, seed=12) e guardado aqui.
+MAPA_LABIRINTO_GRANDE = """
+#########################################
+#S#......p..#B....#.....#..Sp......D#...#
+#.#.#.#####.#.###p#.#.#.#####.###.#.###.#
+#.#.....#.p.#......D#.#...#...#...#.....#
+#.....#.#.#####.###.#.###.#.#.#.#####p#.#
+#...#x#...#...#.....p...#...#.#...#...#.#
+#.###.###.#.#.#.#x###.#####.#.#.#.#.###E#
+#...#..B#...#.......#.#.R...#...#.......#
+###.###.##.######.###...#.#.#.#######.#.#
+#.#...#..p......#B#...#.#.#.p.#.....p.#.#
+#.###.#########...#.###.#.#.###B#.#####.#
+#.#.p.#.....#...#.#.....#...#...#.....#.#
+#.#.###.###R#.###.########.##.###.##.##.#
+#...#...#.....#...............#.........#
+#E#.#.#.##.#.####.###.#.#.#x###.#.###.###
+#.....#.........#...#.#..B..#.....#....D#
+#.#####.##.#p##.#.#.#.#####.###.###p#.#.#
+#.................#...#...#...#.#.....#.#
+#####.##..#####.#.#####.#.#.#D#.###.###.#
+#........E......#..R..........#....S..x.#
+#########################################
+"""
+
+
+def criar_cenario(nome, descricao, mapa, perfis, prob_porta=0.10, prob_barreira=0.05,
+                  prob_recarga=0.02, prob_novo_intruso=0.0, max_ticks=250):
+    """Monta um cenário, no mesmo formato dos CENARIOS, a partir de um mapa com D e E.
+    `perfis` diz quantos intrusos começam e o perfil de cada um; as entradas são usadas à vez."""
+    m = Mundo(mapa)
+    return {
+        "nome": nome,
+        "descricao": descricao,
+        "mapa": mapa,
+        "prob_porta": prob_porta,
+        "prob_barreira": prob_barreira,
+        "prob_recarga": prob_recarga,
+        "prob_novo_intruso": prob_novo_intruso,
+        "max_ticks": max_ticks,
+        "drones": list(m.partidas_drones),
+        "intrusos": [
+            {"id": f"I{i + 1}-{perfil.capitalize()}", "perfil": perfil,
+             "pos": m.entradas[i % len(m.entradas)]}
+            for i, perfil in enumerate(perfis)
+        ],
+    }
+
+
+def cenario_gerado(seed, perfis=("oportunista", "evasivo", "cauteloso"), numeros=None, **mapa):
+    """Cria um cenário novo com o gerador de mapas. Com a mesma seed sai sempre igual.
+    Ex.: cenario_gerado(3, numeros={"prob_porta": 0.3}, largura=41, altura=21, portas=10)"""
+    return criar_cenario(f"Gerado {seed}", "Mapa criado pelo gerador.",
+                         gerar_mapa(seed=seed, **mapa), perfis, **(numeros or {}))
+
+
+CENARIOS_GRANDES = {
+    "5": criar_cenario(
+        "Labirinto", "31x15, 3 drones, 2 intrusos e, às vezes, um novo a meio da missão.",
+        MAPA_LABIRINTO, ["oportunista", "evasivo"],
+        prob_porta=0.10, prob_barreira=0.05, prob_recarga=0.02,
+        prob_novo_intruso=0.01, max_ticks=250),
+    "6": criar_cenario(
+        "Labirinto grande", "41x21, 4 drones, 3 intrusos (um de cada perfil) e muitas portas.",
+        MAPA_LABIRINTO_GRANDE, ["oportunista", "evasivo", "cauteloso"],
+        prob_porta=0.20, prob_barreira=0.10, prob_recarga=0.05,
+        prob_novo_intruso=0.02, max_ticks=400),
+}
+
+
 def validar_cenarios():
     """Verifica se todas as posições iniciais nos cenários são válidas e têm saída."""
-    for chave, cfg in CENARIOS.items():
+    for chave, cfg in {**CENARIOS, **CENARIOS_GRANDES}.items():
         m = Mundo(
             cfg["mapa"],
             seed=1,

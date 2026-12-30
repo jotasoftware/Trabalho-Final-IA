@@ -77,6 +77,9 @@ def procura_ae(mundo, inicio, objetivo, h):
                 origin[node] = cur_node
                 heapq.heappush(fila, (novo_custo + h(node, objetivo), contador, node)) #ja atualiza a fila automaticamente
 
+    if objetivo not in origin: # nao existe caminho agora (porta fechada)
+        return None
+
     path = []
     path_cur_node = objetivo
     while True:
@@ -118,6 +121,9 @@ def procura_dijkstra(mundo, inicio, objetivo):
                 custo_ate[node] = novo_custo
                 origin[node] = cur_node
                 heapq.heappush(fila, (novo_custo, contador, node)) #ja atualiza a fila automaticamente
+
+    if objetivo not in origin: # nao existe caminho agora (porta fechada)
+        return None
 
     path = []
     path_cur_node = objetivo
