@@ -99,7 +99,7 @@ class Drone:
 
 
 class Simulador:
-    def __init__(self, cenario, estrategia, seed=None, frota=None, **mudancas):
+    def __init__(self, cenario, estrategia, seed=None, frota=None, entradas_aleatorias=True, **mudancas):
         """
         cenario:    chave do mapas.py ("1" a "6") ou um cenário feito com cenario_gerado(...)
         estrategia: objeto com o método decidir(sim)
@@ -135,6 +135,45 @@ class Simulador:
         self.drones = [Drone(i, partidas[i % len(partidas)], tipo)
                        for i, tipo in enumerate(frota)]
         self.intrusos = [criar_intruso_por_spec(spec) for spec in dados["intrusos"]]
+        if entradas_aleatorias:
+            self._sortear_entradas_iniciais()
+
+    def _candidatas_entrada(self):
+        """Corredores na periferia do mapa, seguros e com rota de fuga."""
+        mundo = self.mundo
+        pos_drones = {d.posicao for d in self.drones}
+        base = list(mundo.entradas)
+        borda = [
+            (x, y)
+            for (x, y), tipo in mundo.tipo.items()
+            if tipo == "corredor"
+            and (x in (1, mundo.largura - 2) or y in (1, mundo.altura - 2))
+        ]
+        candidatas = list(dict.fromkeys(base + borda))
+
+        seguras = [
+            no for no in candidatas
+            if no not in pos_drones
+            and mundo.passavel(no)
+            and mundo.tem_caminho_para_saida(no)
+            and not any(mundo.detecta(d, no) for d in pos_drones)
+        ]
+        return seguras or [
+            no for no in candidatas
+            if no not in pos_drones and mundo.passavel(no) and mundo.tem_caminho_para_saida(no)
+        ]
+
+    def _sortear_entradas_iniciais(self):
+        candidatas = self._candidatas_entrada()
+        if not candidatas:
+            return
+        rng = self.mundo.rng_intrusos
+        usadas = set()
+        for intruso in self.intrusos:
+            disponiveis = [c for c in candidatas if c not in usadas] or candidatas
+            escolhida = rng.choice(disponiveis)
+            intruso.posicao = escolhida
+            usadas.add(escolhida)
 
     # ------------------------------------------------------------------
     # O que os drones podem ver
@@ -336,9 +375,9 @@ if __name__ == "__main__":
     if opcao == "teste":
         testar_cenarios()
     elif opcao in TODOS_CENARIOS:
-        seed = int(sys.argv[2]) if len(sys.argv) > 2 else 1
+        arg_seed = sys.argv[2] if len(sys.argv) > 2 else "1"
+        seed = None if arg_seed == "aleatorio" else int(arg_seed)
         final = Simulador(opcao, PerseguicaoDireta(), seed=seed).correr(mostrar_no_terminal)
-        print()
         for campo, valor in final.items():
             print(f"{campo}: {valor}")
     else:
